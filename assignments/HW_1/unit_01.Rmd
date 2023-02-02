@@ -1,6 +1,6 @@
 ---
 title : 'W271 Assignment 1'
-output: 
+output:
   pdf_document:
     toc: true
     number_sections: true
@@ -19,79 +19,90 @@ A Wald confidence interval for a binary response probability does not always hav
 
 ```{r}
 require(knitr)
+
 # Wrap long lines in R:
 opts_chunk$set(tidy.opts=list(width.cutoff=80),tidy=TRUE)
 pi = 0.6 # true parameter value of the probability of success
-alpha = 0.05 # significane level
+alpha = 0.05 # significance level
 n = 10
 w = 0:n
-wald.CI.true.coverage = function(pi, alpha=0.05, n) {
-  
-  # Objective: 
-  #    Calculate the true confidence level of a Wald Confidence (given pi, alpha, and n)
-  
-  # Input:
-  #    pi: the true parameter value
-  #    alpha: significance level
-  #    n: the number of trials
-  
-  # Return:
-  #    wald.df: a data.frame containing  
-  #    (1) observed number of success, w
-  #    (2) MLE of pi, pi.hat
-  #    (3) Binomial probability of obtaining the number of successes from n trials, pmf
-  #    (4) lower bound of the Wald confidence interval, wald.CI_lower.bound
-  #    (5) upper bound of the Wald confidence interval, wald.CI_upper.bound 
-  #    (6) whether or not an interval contains the true parameter, covered.pi
-  
-  w = 0:n
-  pi.hat = w/n
-  pmf = dbinom(x=w, size=n, prob=pi)
-  
-  var.wald = pi.hat*(1-pi.hat)/n
-  wald.CI_lower.bound = pi.hat - qnorm(p = 1-alpha/2)*sqrt(var.wald)
-  wald.CI_upper.bound = pi.hat + qnorm(p = 1-alpha/2)*sqrt(var.wald)
-  
-  covered.pi = ifelse(test = pi>wald.CI_lower.bound, 
-                      yes = ifelse(test = pi<wald.CI_upper.bound, yes=1, no=0), no=0)
-  
-  wald.CI.true.coverage = sum(covered.pi*pmf)
-  
-  wald.df = data.frame(w, pi.hat, 
-                       round(data.frame(pmf, wald.CI_lower.bound,wald.CI_upper.bound),4), 
-                       covered.pi)
-  
-  return(wald.df)
+
+wald.CI.true.coverage <- function(pi, alpha=0.05, n) {
+
+	# Objective:
+	#    Calculate the true confidence level of a Wald Confidence (given pi, alpha, and n)
+
+	# Input:
+	#    pi: the true parameter value
+	#    alpha: significance level
+	#    n: the number of trials
+
+	# Return:
+	#    wald.df: a data.frame containing
+	#    (1) observed number of success, w
+	#    (2) MLE of pi, pi.hat
+	#    (3) Binomial probability of obtaining the number of successes from n trials, pmf
+	#    (4) lower bound of the Wald confidence interval, wald.CI_lower.bound
+	#    (5) upper bound of the Wald confidence interval, wald.CI_upper.bound
+	#    (6) whether or not an interval contains the true parameter, covered.pi
+
+	w <- 0:n
+	pi.hat <- w/n
+	pmf <- dbinom(x=w, size=n, prob=pi)
+
+	var.wald <- pi.hat*(1-pi.hat)/n
+	wald.CI_lower.bound <- pi.hat - qnorm(p = 1-alpha/2)*sqrt(var.wald)
+	wald.CI_upper.bound <- pi.hat + qnorm(p = 1-alpha/2)*sqrt(var.wald)
+
+	covered.pi <- ifelse(test = pi > wald.CI_lower.bound,
+						yes = ifelse(test = pi < wald.CI_upper.bound, yes = 1, no = 0), no = 0)
+
+	wald.CI.true.coverage <- sum(covered.pi*pmf)
+
+	wald.df <- data.frame(w, pi.hat,
+						 round(data.frame(pmf, wald.CI_lower.bound, wald.CI_upper.bound), 4),
+						 covered.pi)
+
+	return(wald.df)
 }
-# Call the function with user-provided arguments (pi, alpha, n) to 
-# generate the data.frame that contains 
-# (1) the observed number of success, w 
+
+# Call the function with user-provided arguments (pi, alpha, n) to
+# generate the data.frame that contains
+# (1) the observed number of success, w
 # (2) MLE of pi, pi.hat
 # (3) Binomial probability of obtaining the number of successes from n trials, pmf
-# (4) the lower bound of the Wald confidence interval, wald.CI_lower.bound 
+# (4) the lower bound of the Wald confidence interval, wald.CI_lower.bound
 # (5) the upper bound of the Wald confidence interval, wald.CI_upper.bound
 # (6) whether or not an interval contains the true parameter, covered.pi
-wald.df = wald.CI.true.coverage(pi=0.6, alpha=0.05, n=10)
+
+wald.df <- wald.CI.true.coverage(pi=0.6, alpha=0.05, n=10)
+
 # Obtain the true confidence level from the Wald Confidence,
 # given pi, alpha, and n
-wald.CI.true.coverage.level = sum(wald.df$covered.pi*wald.df$pmf)
+wald.CI.true.coverage.level <- with(wald.df, sum(covered.pi*pmf))
+
 # Generalize the above computation to a sequence of pi's
 # Generate an example sequence of pi (feel free to make the increment smaller)
-pi.seq = seq(0.01, 0.99, by=0.01)
-# Create a matrix to store (1) pi and (2) the true confidence level of 
+pi.seq <- seq(0.01, 0.99, by=0.01)
+
+# Create a matrix to store (1) pi and (2) the true confidence level of
 # the Wald Confidence Interval corresponding to the specific pi
-wald.CI.true.matrix = matrix(data=NA,nrow=length(pi.seq),ncol=2)
-# Loop through the sequence of pi's to obtain the true confidence level of 
+wald.CI.true.matrix <- matrix(data=NA,nrow=length(pi.seq),ncol=2)
+
+# Loop through the sequence of pi's to obtain the true confidence level of
 # the Wald Confidence Interval corresponding to the specific pi
-counter=1
+counter = 1
 for (pi in pi.seq) {
     wald.df2 = wald.CI.true.coverage(pi=pi, alpha=0.05, n=10)
-    #print(paste('True Coverage is', sum(wald.df2$covered.pi*wald.df2$pmf)))
-    wald.CI.true.matrix[counter,] = c(pi,sum(wald.df2$covered.pi*wald.df2$pmf))
+    # print(paste('True Coverage is', sum(wald.df2$covered.pi*wald.df2$pmf)))
+    true.confidence <- with(wald.df2, sum(covered.pi * pmf))
+    wald.CI.true.matrix[counter,] = c(pi, true.confidence)
     counter = counter+1
 }
+
 str(wald.CI.true.matrix)
 wald.CI.true.matrix[1:5,]
+
 # Plot the true coverage level (for given n and alpha)
 plot(x=wald.CI.true.matrix[,1],
      y=wald.CI.true.matrix[,2],
@@ -104,53 +115,153 @@ abline(h=1-alpha, lty="dotted")
 
 
 ## Transfer learning
-Use the code above to: 
 
-a. Redo the exercise for `n=50, n=100, n=500`; 
-b. Plot the graphs; and, 
-c. Describe what you have observed from the results. 
+Use the code above to:
+
+a. Redo the exercise for `n=50, n=100, n=500`;
+b. Plot the graphs; and,
+c. Describe what you have observed from the results.
 
 ```{r run wald code for n is 50}
+evaluate.true.confidence <- function(n = 10) {
+	tt <- sapply(pi.seq, function(x) {
+		d <- wald.CI.true.coverage(pi = x, n = n)
+		with(d, sum(covered.pi*pmf))
+	})
+	
+	return(matrix(c(pi.seq, tt), ncol=2))
+}
+m50 <- evaluate.true.confidence(n = 50)
+
+plot(x=m50[,1],
+     y=m50[,2],
+     ylim=c(0,1),
+     main = "Wald C.I. True Confidence Level Coverage for n = 50", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
 ```{r run wald code for n is 100}
+m100 <- evaluate.true.confidence(n = 100)
+
+plot(x=m100[,1],
+     y=m100[,2],
+     ylim=c(0,1),
+     main = "Wald C.I. True Confidence Level Coverage for n = 100", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
 ```{r run wald code for n is 500}
+m500 <- evaluate.true.confidence(n = 500)
+
+plot(x=m500[,1],
+     y=m500[,2],
+     ylim=c(0,1),
+     main = "Wald C.I. True Confidence Level Coverage for n = 500", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
-```{r plot wald graphs}
-```
+We note that as $n$ (the size of the sample) increases, the less volatile the true confidence is and the more it reaches the specified confidence level (95%).
 
-> 'Fill this in: What do you observe?' 
- 
 ## Modify the Wilson Interval
-Use the code above to: 
+
+Use the code above to:
 
 a. Modify the code for the Wilson Interval.
-b. Do the exercise for `n=10, n=50, n=100, n=500`. 
-c. Plot the graphs. 
-d. Describe what you have observed from the results and compare the Wald and Wilson intervals based on your results. 
+b. Do the exercise for `n=10, n=50, n=100, n=500`.
+c. Plot the graphs.
+d. Describe what you have observed from the results and compare the Wald and Wilson intervals based on your results.
 
 ```{r load or modify code for wilson}
+wilson.CI.true.coverage <- function(pi, alpha=0.05, n) {
+
+	w <- 0:n
+	pi.hat <- w/n
+	aa <- qnorm(p = 1-alpha/2)
+	pi.tilde <- (w + (aa**2)/2)/(n + aa**2)
+	pmf <- dbinom(x=w, size=n, prob=pi)
+
+	multiplier <- (aa*sqrt(n))/(n + aa**2)
+	bb <- multiplier*sqrt(pi.hat*(1-pi.hat) + aa**2/(4*n))
+	wilson.CI_lower.bound <- pi.tilde - bb
+	wilson.CI_upper.bound <- pi.tilde + bb
+
+	covered.pi <- pi >= wilson.CI_lower.bound & pi <= wilson.CI_upper.bound
+
+	wilson.CI.true.coverage <- sum(covered.pi*pmf)
+
+	wilson.df <- data.frame(w, pi.hat,
+						 round(data.frame(pmf, wilson.CI_lower.bound, wilson.CI_upper.bound), 4),
+						 covered.pi)
+
+	return(wilson.df)
+}
+evaluate.true.confidence.wilson <- function(n = 10) {
+	tt <- sapply(pi.seq, function(x) {
+		d <- wilson.CI.true.coverage(pi = x, n = n)
+		with(d, sum(covered.pi*pmf))
+	})
+	
+	return(matrix(c(pi.seq, tt), ncol=2))
+}
 ```
 
 ```{r run wilson code for n is 10}
+m10.wilson <- evaluate.true.confidence(n = 10)
+
+plot(x=m10.wilson[,1],
+     y=m10.wilson[,2],
+     ylim=c(0,1),
+     main = "Wilson C.I. True Confidence Level Coverage for n = 10", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
 ```{r run wilson code for n is 50}
+m50.wilson <- evaluate.true.confidence(n = 50)
+
+plot(x=m50.wilson[,1],
+     y=m50.wilson[,2],
+     ylim=c(0,1),
+     main = "Wilson C.I. True Confidence Level Coverage for n = 50", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
 ```{r run wilson code for n is 100}
+m100.wilson <- evaluate.true.confidence(n = 100)
+
+plot(x=m100.wilson[,1],
+     y=m100.wilson[,2],
+     ylim=c(0,1),
+     main = "Wilson C.I. True Confidence Level Coverage for n = 100", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
 ```{r run wilson code for n is 500}
+m500.wilson <- evaluate.true.confidence(n = 500)
+
+plot(x=m500.wilson[,1],
+     y=m500.wilson[,2],
+     ylim=c(0,1),
+     main = "Wilson C.I. True Confidence Level Coverage for n = 500", xlab=expression(pi),
+     ylab="True Confidence Level",
+     type="l")
+abline(h=1-alpha, lty="dotted")
 ```
 
-```{r plot wilson graphs}
-```
+> 'Fill this in: What do you observe?'
 
-> 'Fill this in: What do you observe?' 
+Again, we can observe that the larger the sample, the more it achieves the desired confidence level and the less volatile it is.
 
 # Maximum Likelihood (5 points for the whole question)
 
@@ -169,32 +280,85 @@ Suppose that we can express the probability of wheat being healthy as a function
 $$P(Healthy)=P(\alpha,\beta)=\frac{e^{\alpha+\beta*Density}}{1+e^{\alpha+\beta*Density}}$$
 
 ## Write the likelihood function
+
 Using this and assuming the number of healthy wheat in the data set follows a binomial distribution with parameters $n$ and $p(\alpha,\beta)$, **write down the likelihood function $L(\alpha,\beta|Data)$**.
 
+The log likelihood will look like:
+
+$$
+\text{Likelihood}(\alpha, \beta | {\bf y}) = P({\bf y} | \alpha, \beta) = P(y_1 = \text{Healthy})\cdot P(y_2=\text{Healthy})\cdot ...\cdot P(y_n = \text{Not healthy})
+$$
+
+where ${\bf y}$ is the observed data and $P(y_i = \text{Not healthy}) = 1 - P(y_i = \text{healthy})$ because it $Y_i \sim Binomial$.
+
+Then, given $P(\text{Healthy})$, we get
+
+$$
+\begin{aligned}
+\text{Likelihood}(\alpha, \beta | {\bf y}) = \Gamma(\alpha, \beta) = \prod_{i=1}^n \nu (\frac{1}{\nu} -1)^{(1-y_i)} \\
+\text{where  } \nu = P(Y_i = \text{Healthy}) = \frac{e^{\alpha+\beta*\text{Density}}}{1+e^{\alpha+\beta*\text{Density}}}
+\end{aligned}
+$$
+
 ## Write and compute the log-likelihood
+
 Find the **negative log likelihood** and write an R function to calculate it given inputs of alpha and beta and using the wheat data.
 
-```{r llog-likelihood function}
+**Answer:**
+
+Taking the log of $\Gamma$, we get:
+
+$$
+\begin{aligned}
+\log(\Gamma) &= \sum_{i=1}^n \log(\nu (\frac{1}{\nu}-1)^{(1-y_i)}) \\
+&= \sum_i \log(\nu) + (1-y_i) [\log(1-\nu) - \log(\nu)] & \text{then we substitute back } \nu: \\ 
+&= \sum_i \log(\frac{e^x}{1 + e^x}) + (1-y_i)[\log(1-\frac{e^x}{1+e^x}) - \log(\frac{e^x}{1 + e^x})] & \text{where } x= \alpha + \beta \text{ Density} \\
+&= \sum_i x - \log(1+e^x) + (1-y_i)[-\log(1+e^x) - (x - \log(1+e^x))] \\
+&= \sum_i x - \log(1+e^x) - (1-y_i)x = \sum_i xy_i - \log(1+e^x) & \text{substituing back }x: \\
+&= \sum_i (\alpha + \beta \text{ Density})y_i - \log(1+e^{\alpha + \beta \text{ Density}}) 
+\end{aligned}
+$$
+
+Giving the **negative** log likelihood $$-log(\Gamma) = \sum_i \log(1+e^{\alpha + \beta \text{ Density}}) - (\alpha + \beta \text{ Density})y_i $$
+
+```{r log-likelihood function}
+nloglikelihood <- function(y) {
+	alpha <- y[1]
+	beta  <- y[2]
+	x <- alpha + beta * wheat$density
+	return(-1*sum(x * wheat$is_healthy - log(1 + exp(x))))
+}
 ```
 
-## Compute the MLE of parameters  
-Use the optim function to **find the MLE of alpha and beta on the wheat data**. You can use starting values of 0 for both parameters. Note that optim by default finds the minimum, so you can use the negative log likelihood directly.
+## Compute the MLE of parameters
+Use the `optim` function to **find the MLE of alpha and beta on the wheat data**. You can use starting values of 0 for both parameters. Note that optim by default finds the minimum, so you can use the negative log likelihood directly.
 
 ```{r optimize using optim}
-
+optim.results <- optim(c(0.0, 0.0), nloglikelihood)
+print(optim.results)
 ```
 
-## Calculate a confidence interval 
+## Calculate a confidence interval
 Again using the optim function, find the **variance of the MLE estimates** (hint use hessian = TRUE in optim) for alpha and beta. Calculate a **95% confidence interval** for each parameter. Are they statistically different than zero?
 
 ```{r optimize using optim to compute the CI}
-
+hmatrix <- optim(c(0.0, 0.0), nloglikelihood, hessian=T)$hessian
+cov.matrix <- solve(hmatrix)
+se.alpha <- cov.matrix[1,1]
+se.beta  <- cov.matrix[2,2]
+zscore <- qnorm(1-0.05/2)
+print('95% CI for alpha:')
+print(round(c(optim.results$par[1] - zscore*se.alpha, optim.results$par[1] + zscore*se.alpha), 4))
+print('95% CI for beta:')
+print(round(c(optim.results$par[2] - zscore*se.beta, optim.results$par[2] + zscore*se.beta), 4))
 ```
+Yes, they are statistically different from 0.
 
-## Model comparison   
+## Model comparison
+
 Compare the **MLE of alpha and beta to the output of the logistic regression model code** that is provided below. What do you notice? Can you think of why this is the case? (Think about the connection between MLE of regression coefficients and linear regression)
 
 ```{r logistic regression model code}
 summary(glm(is_healthy ~ density, data = wheat, family = binomial(link = "logit")))
 ```
-
+The values are the same as the optimization results. This is because for linear models, the model coefficients estimated by the linear regression model through OLS are identical to those estimated using MLE because maximizing the likelihood is equivalent to minimizing the sum of the squared residuals.
