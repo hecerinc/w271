@@ -1,5 +1,6 @@
 ---
 title : 'W271 Assignment 3'
+author: Hector Rincon
 output: 
   pdf_document: 
     toc: true
@@ -7,7 +8,7 @@ output:
     number_sections: true
 ---
 
-```{r load packages, message=FALSE}
+```{r load packages, message=FALSE, warning=F}
 library(tidyverse)
 library(car)
 library(sandwich)
@@ -17,13 +18,17 @@ library(Hmisc)
 library(gridExtra)
 library(stargazer)
 library(mcprofile)
+library(patchwork)
+# Wrap long lines in R:
+opts_chunk$set(tidy.opts=list(width.cutoff=70),tidy=TRUE)
 ```
 
 
 # Admission Data: Binary Logistic Regression 
+
 (One point per question/sub-question. Eight points total.)
 
-The data set *"admissions.csv"* contains a small sample of graduate school admission data from a university. The variables are specified below:
+The data set `admissions.csv` contains a small sample of graduate school admission data from a university. The variables are specified below:
 
   1. `admit` - the dependent variable that takes two values: $0,1$ where $1$ denotes *admitted* and $0$ denotes *not admitted*
   2. `gre`  - GRE score
@@ -40,10 +45,39 @@ admission <- read_csv('./data/admissions.csv')
 Examine the data and conduct EDA. Are there any points that are strange, or outlying? Are there any features of the data that affect how you will analyze it?
 
 ```{r conduct EDA}
+str(admission)
+names(admission)[1] <- 'id'
+admission$admit <- as.factor(admission$admit)
 
+# Get their admission rate
+table(admission$admit)
+127/400 # approx 32% of applicants get admitted
+
+# Plot histograms
+hist.data.frame(select(admission, -id))
 ```
 
-> 'Fill this in: What do you note about this data?' 
+
+```{r Plots}
+plt1 <- ggplot(admission, aes(x=gpa, y=admit)) +
+	geom_point(color='steelblue3', alpha=0.3) +
+	theme_classic() +
+	labs(title="Admission by GPA score", subtitle="People in the whole spectrum got admitted and were denied admission")
+plt2 <- ggplot(admission, aes(x=rank, fill=admit)) +
+	geom_bar() +
+	theme_classic() +
+	scale_fill_brewer() + 
+	labs(title="Admission by rank")
+plt3 <- ggplot(admission, aes(x=gpa, y=gre)) +
+	geom_point(aes(color=admit), alpha=0.5) +
+	theme_classic() + 
+	labs(title="GPA and GRE scores by admission decision", subtitle="People across both ranges (GPA & GRE) got admitted and denied admission without clear separation")
+plt1
+plt2
+plt3
+```
+
+Students across the whole spectrum of GPA & GRE scores got admitted and got denied admission without a clear, discernible pattern at first glance. Additionally, we see that students at higher ranks (lower rank #) were much more likely to be admitted as a proportion of the students applying in that rank.
 
 ## Estimate a logistic regression
 Estimate the following binary logistic regressions: 
@@ -61,52 +95,81 @@ $$
 
 where $GRE \times GPA$ denotes the interaction between `gre` and `gpa` variables.
 
-```{r estimate logistic regression with interaction}
-model_admission_1 <- 'fill this in'
-model_admission_2 <- 'fill this in'
-model_admission_3 <- 'fill this in'
+```{r estimate logistic regression with interaction, warning=F, results='asis'}
+model_admission_1 <- glm(admit ~ gre + gpa + rank, family=binomial(link=logit), data=admission)
+model_admission_2 <- glm(admit ~ gre + gpa + rank + I(gre^2) + I(gpa^2), family=binomial(link=logit), data=admission)
+model_admission_3 <- glm(admit ~ gre + gpa + rank + I(gre^2) + I(gpa^2) + gre*gpa, family=binomial(link=logit), data=admission)
 
 ## display estimated model in a table
-
-#stargazer(model_admission_1, model_admission_2, model_admission_3, type = "text", omit.stat = "f",
-#                    star.cutoffs = c(0.05, 0.01, 0.001), title = "Table 1: The estimated relationship between Admission and GRA, #GPA, and Students' Rank")
+stargazer(model_admission_1,
+		  model_admission_2,
+		  model_admission_3,
+		  type = "latex",
+		  omit.stat = "f",
+		  star.cutoffs = c(0.05, 0.01, 0.001),
+		  title = "Table 1: The estimated relationship between Admission and GRA, \\#GPA, and Students' Rank")
 
 ```
 
 ## Test hypotheses
 
 ### Linear effect: class rank
+
 Using `model_admission_1`, test the hypothesis that class rank has no effect on admission using a likelihood ratio test. Suppose that someone asks, "Are we willing to assume that there is a *linear* effect of class rank as we have in `model_admission_1`?"   
 
 ```{r rank effect}
-
+htest.rank <- Anova(model_admission_1, test="LR")
+htest.rank
 ```
 
-> 'Fill this in: What do you observe?'
+From the results of the LRT test, we get the p-value as being `r htest.rank[3,3]`, which is statistically significant at the .05 (and .001) level, so we can assert that there is strong statistical evidence that `rank` has a linear effect as described in the model (given that we account for GPA & GRE). 
+
 
 ### Linear effect: GRE
-Test the hypothesis that $\beta_{1} = 0$ in `model_admission_2` using a likelihood ratio test. Interpret what this test result means in the context of a model like what you have estimated in `model_admission_2`. 
+
+Test the hypothesis that $\beta_1 = 0$ in `model_admission_2` using a likelihood ratio test. Interpret what this test result means in the context of a model like what you have estimated in `model_admission_2`. 
 
 Then, test the same hypothesis in `model_admission_3` using a likelihood ratio test. Interpret what this test result means in the context of a model like what you have estimated in `model_admission_3`. 
 
 ```{r GRE LRT}
-
+htest.gre.m2 <- Anova(model_admission_2, test="LR")
+htest.gre.m3 <- Anova(model_admission_3, test="LR")
+print(htest.gre.m2)
+print(htest.gre.m3)
 ```
+
+Both tests essentially yield the same result (for $\beta_1$) because the only thing that changes between model 2 and 3 is the additional interaction term $GRE \times GPA$. This interaction term, however, is removed in the Type II tests performed by Anova. From the test results, we can see that the p-value is not sufficiently small (`r htest.gre.m3[1,3]` > 0.05) to say that there is evidence to reject the null hypothesis.
 
 ### Total effect: GRE
 Test the hypothesis that $GRE$ has no effect on the likelihood of admission, in a model of admissions defined in `model_admission_3`, using a likelihood ratio test. 
 
 ```{r test for no GRE effect}
-
+# To do this, we will fit a model without GRE:
+m.gre.h0 <- glm(admit ~ gpa + rank + I(gpa^2), family=binomial(link=logit), data=admission)
+# Then compare it to model 3
+no.gre.anova <- anova(m.gre.h0, model_admission_3, test="Chisq")
+no.gre.anova
 ```
+From the results of the test, the p-value is significant a the .05 level (`r no.gre.anova[2,5]` < .05), so there is marginal evidence to say that GRE is, in fact, important in the likelihood of admission (given that GPA and rank are in the model).
 
 ## Interpret an effect
 
 Using the entire model, make predictions about how the likelihood of being admitted changes for someone with a $GPA = 3.0$ compared to someone with a $GPA = 4.0$ both with $GRE=600$. 
 
-```{r GPA impact on admission}
 
+We have that for a $c$ change in GPA, the change in the odds of success correspond to:
+
+$$
+\frac{Odds_{GPA+c}}{Odds_{GPA}} = \exp(c\beta_2 + 2c\beta_5 GPA + c^2\beta_5 + c\beta_6GRE)
+$$
+```{r GPA impact on admission}
+b2 <- coefficients(model_admission_3)['gpa']
+b5 <- coefficients(model_admission_3)[6]
+b6 <- coefficients(model_admission_3)[7]
+change.odds <- exp(1*b2 + 2*1*b5*4 + 1*b5+1*b6*600)
 ```
+
+therefore for $GRE = 600$, and a change of 1.0 in GPA, we obtain a change of `r as.numeric(change.odds)` in the odds of success of admission.
 
 
 ## Construct a confidence interval 
@@ -122,11 +185,25 @@ Construct the 95% Profile LR confidence interval for the admission probability f
 - $rank = 4$. 
 
 ```{r construct confidence interval for admission}
-admission_probabilty_ci <- 'fill this in'
+predict.data <- data.frame(gpa=c(3.3, 2.5), gre=c(720, 790), rank=c(1,4))
+predictions <- predict(model_admission_3, newdata=predict.data, type="response")
+
+r1 <- c(1, 720, 3.3, 1, 720**2, 3.3**2, 3.3*720)
+r2 <- c(1, 790, 2.5, 4, 790**2, 2.5**2, 2.5*790)
+K <- rbind(r1, r2)
+# Calculate -2ln(lambda)
+linear.combo <- mcprofile(model_admission_3, CM=K)
+
+# CI for model params
+ci.profile <- confint(object=linear.combo, level=0.95)
+admission_probability_ci <- exp(ci.profile$confint)/(1 + exp(ci.profile$confint))
 ```
 
-> 'Fill this in: Use inline code evaluation to put all of your written content into the printed page.'
+We find that the profile LR confidence intervals are:
+
+- `r admission_probability_ci[1,1]` < `r as.numeric(predictions[1])` < `r admission_probability_ci[1,2]`  for student 1 
+- `r admission_probability_ci[2,1]` < `r as.numeric(predictions[2])` < `r admission_probability_ci[2,2]`  for student 2
 
 Are the prediction intervals for these two predictions the same? Why or why not? What about the data leads to this similarity or difference? 
 
-> 'Fill this in'
+No, the CIs for student #1 are much more narrow than for student #2. The reason for this is that the data is significantly more imbalanced at rank 4, than for students at rank 1. What this translates to is the variance is higher for rank 1 students, therefore the model is able to make better predictions.

@@ -2,7 +2,7 @@
 
 ## Learning Objectives 
 
-- Write many model against data
+- Write many models against data
 - Evaluate model assumptions and diagnostics 
 - Produce a legible, constrained analysis of real data 
 
@@ -16,7 +16,7 @@ You must submit a PDF of your compiled analysis and your code (.rmd) to Gradesco
 
 ## Guidance for your work
 
-- There is no page limit -- and there is no page requirement. And so, be suscinct, but complete in your analysis and reporting. There is no reason to modify fontsize, margins, or line spacing, so please don't!  
+- There is no page limit -- and there is no page requirement. And so, be succinct, but complete in your analysis and reporting. There is no reason to modify fontsize, margins, or line spacing, so please don't!  
 - Each student needs to complete their own assignment. We encourage you to work together as a study group, but this should be a collaborative environment where every member of that group is made better by every other member's presence. Students are expected to act with regard to UC Berkeley Academic Integrity
   - This means that you should not simply share code without collaborating on it. 
   - This means that people who are working as a study group have to all participate. 
