@@ -7,6 +7,14 @@ fontsize: 11pt
 geometry: margin=1in
 ---
 
+```{r, include=F, message=F, warning=F}
+library(tidyverse)
+library(data.table)
+library(stargazer)
+library(car) # Anova
+require(graphics)
+```
+
 \newpage
 
 ```{=tex}
@@ -15,6 +23,12 @@ This report will, indeed, be abstract. No, instead, describe your goals your app
 \end{abstract}
 ```
 # Introduction
+
+```{r Read in data}
+df <- read_csv('../data/raw/challenger.csv')
+names(df) <- tolower(names(df))
+```
+
 
 ## Research question
 
@@ -48,7 +62,30 @@ This report will, indeed, be abstract. No, instead, describe your goals your app
 
 1.  Estimate the logistic regression model that the authors present in their report -- include the variables as linear terms in the model. Evaluate, using likelihood ratio tests, the statistical significance of each explanatory variable in the model. Evaluate, using the context and data understanding that you have created in the **Data** section of this report, the practical significance of each explanatory variable in the model.
 
+
+```{r Fit the paper models}
+df <- data.table(df)
+df <- mutate(df, oring.prop = o.ring/number)
+
+# Fit model 3.1 (with pressure)
+m3.1 <- glm(oring.prop ~ temp + pressure, weights=number, family=binomial(link=logit), data=df)
+
+
+# Fit model 3.2 (without pressure)
+
+m3.2 <- glm(oring.prop ~ temp, weights=number, family=binomial(link=logit), data=df)
+stargazer(m3.1, m3.2, type='text', digits=4)
+```
+
+```{r Likelihood ratio tests}
+anova(m3.2, m3.1, test="Chisq")
+```
+
+
 2.  Dalal, Fowlkes, and Hoadley (1989) chose to remove `pressure` from the model based on their likelihood ratio tests. Critically evaluate, using your test results and understanding of the question and data, whether `pressure` should be included in the model, or instead, `pressure` should not be included in the model. Your report needs to make a determination, argue why it is most appropriate choice, and make note of how (if at all) the model results are affected by the choice of including or excluding `pressure`.
+
+> The results of the LRT test do not suggest that there is enough evidence to suggest that `pressure` is important in the model (i.e. to reject the null hypothesis that $\beta_1 = 0$).
+
 
 ## Confidence Intervals (20 points)
 
@@ -57,15 +94,117 @@ No matter what you determined about using or dropping `pressure`, for this secti
 1.  Estimate the logistic regression model.
 2.  Determine if a quadratic term is needed in the model for the temperature in this model.
 3.  Construct two plots:
-4.  $\pi$ vs. Temp; and,
-5.  Expected number of failures vs. Temp.
+	1.  $\pi$ vs. Temp; and,
+	2.  Expected number of failures vs. Temp.
 
 Specific requirements for these plots:
 
 -   Use a temperature range of 31° to 81° on the x-axis even though the minimum temperature in the data set was 53°.\
 -   Include the 95% Wald confidence interval bands for $\pi$ on the plot. Describe, in your analysis of these plots, why the bands much wider for lower temperatures than for higher temperatures?
 
+
+```{r Fit the quadratic model}
+df.norm <- df %>% mutate(temp.norm = temp - mean(temp))
+model.quad <- glm(oring.prop ~ temp.norm + I(temp.norm^2), weights=number, family=binomial, data=df.norm)
+summary(model.quad)
+Anova(model.quad)
+```
+```{r Calculate the G squared}
+anova(model.quad, test="Chisq")
+```
+
+
+- Value of $G_1^2 = $
+- Value of $G_2^2 = 17.592$
+- $\delta G^2 = .494$ with 1 df
+- `r qchisq(.95,df=1)` > .494 so it is not significant
+
+
+### Plot 1: $\pi$ vs. temp
+
+```{r Get the CI}
+ci.pi <- function(newdata, mod.fit.obj, alpha) {
+	predictions <- predict(mod.fit.obj, newdata= newdata, se.fit = T, type="link")
+	critval <- qnorm(1 - alpha/ 2)
+	return (list(
+		lower = mod.fit.obj$family$linkinv(predictions$fit - (critval*predictions$se.fit)),
+		upper = mod.fit.obj$family$linkinv(predictions$fit + (critval*predictions$se.fit))
+	))
+}
+```
+
+
+```{r Plot 1: Pi vs. temp}
+
+plot(x = df$temp,
+	 y = df$oring.prop,
+	 xlab = expr("Temperature ("*degree*"F)"),
+	 ylab = "Estimated probability",
+	 panel.first = grid(col="gray", lty="dotted"),
+	 ylim = c(0,1),
+	 xlim = c(30,85)
+)
+curve(expr = predict(m3.2, newdata = data.frame(temp=x), type="response"),
+	  from=31,
+	  to=81,
+	  xlim = c(0,1),
+	  col = "red",
+	  add = T
+)
+# Lower CI
+curve(expr = ci.pi(
+	newdata = data.frame(temp=x),
+	mod.fit.obj = m3.2,
+	alpha = 0.05
+	)$lower,
+	from = 31,
+	to = 81,
+	col = "blue",
+	lty = "dotdash",
+	add = T
+)
+# Upper CI
+curve(expr = ci.pi(
+	newdata = data.frame(temp=x),
+	mod.fit.obj = m3.2,
+	alpha = 0.05
+	)$upper,
+	from = 31,
+	to = 81,
+	col = "blue",
+	lty = "dotdash",
+	add = T
+)
+```
+
+### Plot 2: expected number of incidents vs. temp
+
+```{r Plot 2 Expected number of incidents}
+plot(x = df$temp,
+	 y = df$o.ring,
+	 xlab = expr("Temperature ("*degree*"F)"),
+	 ylab = "Expected # of incidents",
+	 panel.first = grid(col="gray", lty="dotted"),
+	 ylim = c(0,6),
+	 xlim = c(30,90)
+)
+curve(expr = predict(m3.2, newdata = data.frame(temp=x), type="response")*6,
+	  from = 31,
+	  to = 81,
+	  col = "red",
+	  add = T,
+)
+```
+
+
+
 3.  The temperature was 31° at launch for the Challenger in 1986. Estimate the probability of an O-ring failure using this temperature, and compute a corresponding confidence interval. Discuss what assumptions need to be made in order to apply the inference procedures.
+
+```{r}
+predict(m3.2, newdata=data.frame(temp=31), type="response")
+ci.pi(data.frame(temp=31), mod.fit.obj = m3.2, alpha = 0.05)
+```
+
 
 ## Bootstrap Confidence Intervals (30 points)
 
@@ -79,6 +218,48 @@ To produce a confidence interval, the authors used the 0.05 and 0.95 observed qu
 
 Using the parametric bootstrap, compute 90% confidence intervals separately at each integer temperature between 10° and 100° Fahrenheit.
 
+
+```{r}
+set.seed(42)
+# Simulation n=23
+experiment <- function(df) {
+	df.sample <- sample_n(df, 23, replace=T)
+	mx <- glm(oring.prop ~ temp, weights=number, family=binomial(link=logit), data=df.sample)
+	return(mx)
+}
+models <- replicate(1000, experiment(df), simplify=F)
+# TODO: what to do about the warning?
+```
+
+```{r}
+predict.temp <- function(temp) {
+	unlist(lapply(models, function(x) {
+		return (as.numeric(predict(x, newdata=data.frame(temp=temp), type="response")))
+	}))
+}
+```
+
+```{r}
+bootstrap.cis <- do.call(rbind, lapply(1:100, FUN=function(x) {
+		quantile(predict.temp(x), c(.05, .95))
+})) %>% data.frame()
+bootstrap.cis$temp <- 1:100
+names(bootstrap.cis) <- c('p5', 'p95', 'temp')
+bootstrap.cis
+```
+
+Now plot the graph:
+
+```{r}
+df.test <- data.frame(temp=1:100, preds=predict(m3.2, newdata=data.frame(temp=1:100), type="response"))
+ggplot(df.test, aes(x=temp, y=preds)) + geom_line(color="red") +
+	theme_bw() +
+	geom_line(aes(x=temp, y=bootstrap.cis$p5), color="blue") + 
+	geom_line(aes(x=temp, y=bootstrap.cis$p95), color="blue")
+```
+
+
+   
 In this section, you should describe your process, justify such a process, and present your results in a way that is compelling for your reader.
 
 ## Alternative Specification (10 points)

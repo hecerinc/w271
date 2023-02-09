@@ -1,0 +1,47 @@
+---
+title: "EDA"
+output: pdf_document
+date: "2023-02-04"
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(data.table)
+library(Hmisc)
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+df <- read_csv('./data/raw/challenger.csv')
+names(df) <- tolower(names(df))
+head(df)
+```
+
+```{r}
+hist.data.frame(df)
+```
+
+```{r}
+table(df$o.ring)
+```
+
+
+```{r}
+ggplot(df, aes(temp, o.ring)) + geom_point() + theme_classic()
+```
+
+The data in the CSV contains the same data as Table 1, except the last row, which is not included (the paper has 24 data points). 
+
+- `flight`: ID of the flight
+- `o.data`: # of o-rings that suffered Field damage (excludes Nozzle from the paper) during the flight (either by blowby or erosion)
+- `temp`: temperature
+- `pressure`: pressure
+- `number`: total # of o-rings
+
+
+
+
+
+
+
