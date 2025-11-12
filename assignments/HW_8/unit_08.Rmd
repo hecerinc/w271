@@ -1,5 +1,7 @@
 ---
 title: "W271 Assignment 8"
+author: "Hector Rincon"
+date: 2023-03-05
 output: pdf_document
 ---
 
@@ -19,6 +21,7 @@ library(lmtest)
 
 library(nycflights13)
 library(blsR)
+library(fable)
 ```
 
 ```{r set themes}
@@ -36,6 +39,8 @@ You did work in a previous homework to produce a data pipeline that pulled the u
 
 Why is it important to know whether a process is a $AR$ or an $MA$ (or a combination of the two) process? What changes in the ways that you would talk about the process, what changes in the ways that you would fit a model to the process, and what changes with how you would produce a forecast for this process?
 
+While both MA and AR models are used to forecast values, they differ significantly in the assumptions we make about the underlying process that generated the data. In AR models, we assume the new values are a function of previous values, whereas in MA models, the assumption is that future values are a - linear - combination of previous _error terms_. Fitting the model is done via Maximum Likelihood Estimation for both models. In R, the `ar` function - for AR models - will subtract the means, so for prediction it is necessary to account for this, while the `arima` function will not do this.
+
 ## (1 point) Part-2: Pull in (and clean up) your data pipeline. 
 
 In the previous homework, you built a data pipeline to draw data from the BLS. We are asking you to re-use, and if you think it is possible, to improve the code that you wrote for this pipeline in the previous homework. 
@@ -43,13 +48,65 @@ In the previous homework, you built a data pipeline to draw data from the BLS. W
 - Are there places where you took "shortcuts" that could be more fully developed?
 - Are the processes that could be made more modular, or better documented so that they are easier for you to understand what they are doing? You've been away from the code that you wrote for a few weeks, and so it might feel like "discovering" the code of a *mad-person* (Who even wrote this???)
 
+```{r}
+uedf <- get_n_series_table(
+	list(uer.overall='LNS14000000', uer.men ='LNS14000001', uer.women = 'LNS14000002'),
+	start_year = 2000, end_year=2022, tidy=TRUE,
+	api_key='6e9389b28c934a2e8d25fa510fafb98d'
+)
+uedf <- mutate(uedf, time_index=make_yearmonth(year, month)) %>%
+	gather("name", "value", starts_with('uer'))
+uedf$name <- stringr::str_replace(uedf$name, "^uer\\.", "")
+uedf <- as_tsibble(uedf, key=c(name), index=time_index)
+```
+
+
 ## (5 points) Part-3: Conduct an EDA of the data and comment on what you see. 
 
-We have presented four **core** plots that are a part of the EDA for time-serires data. Produce each of these plots, and comment on what you see.
+We have presented four **core** plots that are a part of the EDA for time-series data. Produce each of these plots, and comment on what you see.
+
+```{r}
+uedf.overall <- filter(uedf, name=="overall")
+```
+
+- time series plot
+
+```{r}
+autoplot(uedf.overall, value) +
+	labs(title="Overall unemployment rate (2000-2022)", x=NULL, y ="Unemployment rate") + 
+	scale_x_yearmonth(date_breaks = "1 year", date_labels = "%Y") +
+	theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+```
+In the previous plot we can see that there is a clear downwards trend over time from the 2003-2008 and the 2010-2020 period. There are big spikes in 2008 and 2020, as well as a more moderate one in 2001, which can readily be explained by the 2001 and 2008 financial crises, and the 2020 COVID-19 pandemic. Even after 2020, we can see a sharp reduction in unemployment rate, continuing the previous trend we can observe pre-COVID.
+
+- acf
+
+```{r}
+ACF(uedf.overall, value) %>% autoplot() + labs(title="Correlogram")
+```
+
+In the correlogram, we can observe a slow decay over time as the lags increases, which suggests that the series is highly correlated with its own past values for many lags, which might be indicative of an autoregressive (AR) process.
+
+- pacf
+
+```{r}
+uedf.overall %>% PACF(value) %>% autoplot() + labs(title="Partial correlogram")
+```
+The partial autocorrelogram shows that only the first lag is significant, which is consistent with AR(1) processes.
+
+- lag plot
+
+```{r}
+gg_lag(uedf.overall, value, geom="point", alpha=.6) + labs(title="Lag plot for unemployment rate")
+```
+
 
 ## (1 point) Part-4: Make a Call 
 
 Based on what you have plotted and written down in the previous section, would you say that the unemployment rate is an $AR$, $MA$ or a mix of the two?
+
+Based on behaviour of both the correlogram and the partial correlogram, the data is better modeled by an AR process. In particular, the partial autocorrelogram strongly suggests an AR(1) model.
+
 
 ## (6 points total) Part-5:  Estimate a model 
 
@@ -60,6 +117,25 @@ Report the best-fitting parameters from the best-fitting model, and then describ
 - (2 points) Interpret the coefficients of the model that you have estimated. 
 - (2 points) Produce and interpret the model diagnostic plots to evaluate how well your best-fitting model is performing.
 - (1 (optional) point) If, after fitting the models, and interpreting their diagnostics plots, you determine that the model is doing poorly -- for example, you notice that the residuals are not following a white-noise process -- then, make a note of the initial model that you fitted then propose a change to the data or the model in order to make the model fit better. If you take this action, you should focus your interpretation of the model's coefficients on the model that you think does the best job, which might be the model after some form of variable transformation. 
+
+
+```{r Fitting model to unemployment}
+uem.fit <- uedf.overall %>% model(ARIMA(value, ic="bic", stepwise=F, greedy=F))
+report(uem.fit)
+```
+Based on the model fit by `ARIMA`, using the Bayesian Information Criterion as the deciding criterion, we get back an ARIMA(0,1,0) model as the best-fitting model, which corresponds to a random walk with drift. We have elected to use the BIC as this tends to be more conservative about the model size (penalizing by a much greater quantity the number of parameters in the model), and this criterion has been proven to work better at choosing the correct model with larger samples. In the case of unemployment we have 22 years worth of - monthly - data points so we feel this justifies the election for this criterion over AIC or AICc.
+
+```{r Estimating the AR model}
+m1.fit <- uedf.overall %>% model(ARIMA(value ~ 1 + pdq(0:10,0:2,0:10)))
+report(m1.fit)
+```
+From the fit model, we obtain the coefficient for the drift $\delta = -0.0018$, so the model is given by $x_t = x_{t-1} -.0018 + w_t$.
+
+```{r Diagnostic plots}
+m1.fit %>% gg_tsresiduals()
+```
+
+From the residual plots above, we can observe that the acf plot strongly suggests that the residuals are indeed, correctly modeled by white noise. This contributes strong evidence towards our model selection above.
 
 # (14 Points Total) Question-2: COVID-19 
 
@@ -78,6 +154,32 @@ Use the public API to download the CDC COVID-19 data and store in a useful dataf
 - At this point, should not have derivative features mutated onto the data frame; nor, 
 - Should it be aggregated or summarized. 
 
+```{r Fetch the data}
+# sot <- jsonlite::fromJSON("https://data.cdc.gov/resource/9mfq-cb36.json")
+# Save the data
+# save(sot, file='covid_data_backup.RData')
+```
+
+```{r Save the data}
+load('covid_data_backup.RData')
+```
+
+```{r Clean the data}
+sot$state <- as.factor(sot$state)
+sot <- sot %>% mutate(across(tot_cases:pnew_death, as.numeric))
+sot$conf_death <- as.numeric(sot$conf_death)
+sot$prob_death <- as.numeric(sot$conf_death)
+sot$consent_cases <- as.factor(sot$consent_cases)
+sot$consent_deaths <- as.factor(sot$consent_deaths)
+sot$submission_date <- lubridate::as_date(sot$submission_date)
+```
+
+```{r Create the tsibble}
+covid.ts <- as_tsibble(sot, index=submission_date, key=state)
+```
+
+
+
 ## (5 points) Part-2: Pick a State and Produce a Model
 
 1. Choose a state that is not California (we are putting this criteria in so that we see many different states chosen); 
@@ -86,6 +188,32 @@ Use the public API to download the CDC COVID-19 data and store in a useful dataf
   - Conducting a full EDA and description of the data that you observe 
   - Estimating a model (either AR or MA) that you believe is appropriate after conducting your EDA
   - Evaluating the model performance through diagnostic plots 
+ 
+Chosen state: WA.
+
+```{r Get WA data}
+wa.ts <- filter(covid.ts, state=="WA")
+```
+
+```{r}
+wa.ts %>% tsibble::fill_gaps()
+```
+
+
+```{r}
+wa.ts %>% 
+	mutate(moving_average = slider::slide_dbl(tot_cases, .f='mean', .before=7, .after=0)) %>%
+	ggplot() +
+	geom_point(aes(x=submission_date, y=tot_cases)) +
+	geom_line(aes(x=submission_date, y=moving_average), color = 'blue') +
+	labs(title="WA total COVID-19 cases (7-day rolling average)", y="Total cases", x=NULL)
+```
+
+```{r}
+wa.modfit <- wa.ts %>% model(ARIMA(tot_cases ~ 1 + pdq(1:10, 1:2, 1:10) + PDQ(0,0,0), ic="aicc", stepwise=F, greedy=F))
+report(wa.modfit)
+```
+
 
 ## (5 points) Part-3: Produce a Nationwide Model
 
